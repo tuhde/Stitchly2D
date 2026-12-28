@@ -1,0 +1,14 @@
+#!/bin/sh
+# One AppImage, three programs: "Stitchly2D.AppImage [guider|yarnbox] ...", or a link to it named guider or yarnbox.
+HERE=$(dirname "$(readlink -f "$0")")
+name=$(basename "${ARGV0:-$0}")
+case "$name" in
+    guider|yarnbox) ;;
+    *)
+        name=stitchly2d
+        case "${1:-}" in
+            guider|yarnbox) name=$1; shift ;;
+        esac
+        ;;
+esac
+exec "$HERE/usr/bin/$name" "$@"

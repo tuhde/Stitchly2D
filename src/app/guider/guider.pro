@@ -24,6 +24,12 @@ include(../stitchly2d/warnings.pri)
 # precompiled headers clash with the BUILD_REVISION define, thus disable here
 CONFIG -= precompile_header
 
+macx {
+    ICON = $$PWD/../../../share/icons/stitchly2d.icns
+    QMAKE_TARGET_BUNDLE_PREFIX = io.github.tuhde
+}
+win32: RC_ICONS = $$PWD/../../../share/icons/stitchly2d.ico
+
 unix:!macx {
     QMAKE_RPATHDIR += $$[QT_INSTALL_LIBS]
     isEmpty(PREFIX): PREFIX = /usr/local
@@ -38,15 +44,15 @@ unix:!macx {
 
 # Static libraries. Several of them refer to each other, so link them as a group.
 LIBNAMES = vmcp tools vtools vwidgets vformat vpatterndb fervor ifc vmisc vgeometry vlayout qmuparser vpropertyexplorer vobj vdxf stitchload stitchcore yarnui
-unix: LIBS += -Wl,--start-group
+unix:!macx: LIBS += -Wl,--start-group
 for(lib, LIBNAMES) {
     LIBS += -L$$OUT_PWD/../../libs/$${lib}/$${DESTDIR}/ -l$${lib}
     INCLUDEPATH += $$PWD/../../libs/$${lib}
     DEPENDPATH += $$PWD/../../libs/$${lib}
-    PRE_TARGETDEPS += $$OUT_PWD/../../libs/$${lib}/$${DESTDIR}/lib$${lib}.a
+    PRE_TARGETDEPS += $$OUT_PWD/../../libs/$${lib}/$${DESTDIR}/$${LIB_PREFIX}$${lib}.$${LIB_SUFFIX}
 }
 INCLUDEPATH += $$OUT_PWD/../../libs/vtools/$${UI_DIR} # for UI files of vtools
-unix: LIBS += -Wl,--end-group
+unix:!macx: LIBS += -Wl,--end-group
 
-# xerces library (Linux: system package)
-LIBS += -lxerces-c
+# xerces library (Linux: system package; macOS and Windows: found through CPATH/LIBRARY_PATH resp. INCLUDE/LIB)
+LIBS += $$XERCES_LIBS

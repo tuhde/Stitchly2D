@@ -158,6 +158,17 @@ CONFIG(debug, debug|release){
 }
 }
 
+# File names of our static libraries and the name of the Xerces-C library differ with MSVC.
+win32-msvc*|win32-arm64-msvc {
+    LIB_PREFIX =
+    LIB_SUFFIX = lib
+    XERCES_LIBS = -lxerces-c_3
+} else {
+    LIB_PREFIX = lib
+    LIB_SUFFIX = a
+    XERCES_LIBS = -lxerces-c
+}
+
 # Default prefix. Use for creation install path.
 DEFAULT_PREFIX = /usr
 

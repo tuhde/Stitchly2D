@@ -6,7 +6,7 @@ QT += core gui widgets testlib
 
 TARGET = tst_yarnbox
 TEMPLATE = app
-CONFIG += console
+CONFIG += console testcase
 CONFIG -= app_bundle precompile_header
 DESTDIR = bin
 MOC_DIR = moc
@@ -21,5 +21,5 @@ LIBNAMES = yarnui stitchcore
 for(lib, LIBNAMES) {
     LIBS += -L$$OUT_PWD/../../libs/$${lib}/bin/ -l$${lib}
     INCLUDEPATH += $$PWD/../../libs/$${lib}
-    PRE_TARGETDEPS += $$OUT_PWD/../../libs/$${lib}/bin/lib$${lib}.a
+    PRE_TARGETDEPS += $$OUT_PWD/../../libs/$${lib}/bin/$${LIB_PREFIX}$${lib}.$${LIB_SUFFIX}
 }

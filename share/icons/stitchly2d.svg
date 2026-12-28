@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="#2f5d62"/>
+  <!-- three rows of knit stitches -->
+  <g fill="none" stroke="#f4e7d3" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M48 56 L72 92 L96 56 M104 56 L128 92 L152 56 M160 56 L184 92 L208 56"/>
+    <path d="M48 164 L72 200 L96 164 M104 164 L128 200 L152 164 M160 164 L184 200 L208 164"/>
+  </g>
+  <g fill="none" stroke="#e8975a" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M48 110 L72 146 L96 110 M104 110 L128 146 L152 110 M160 110 L184 146 L208 110"/>
+  </g>
+</svg>

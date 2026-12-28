@@ -4,8 +4,12 @@ TEMPLATE = subdirs
 
 SUBDIRS = \
     libs \
-    app \
-    test
+    app
 
 app.depends = libs
-test.depends = libs
+
+# Packaging builds skip the tests with: qmake6 ... CONFIG+=noTests
+!noTests {
+    SUBDIRS += test
+    test.depends = libs
+}
