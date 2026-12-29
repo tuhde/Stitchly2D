@@ -5,6 +5,6 @@ Name[de]=Garnkiste
 Comment=Yarn inventory for Stitchly2D
 Comment[de]=Garnbestand für Stitchly2D
 Exec=yarnbox
-Icon=applications-other
+Icon=stitchly2d
 Terminal=false
 Categories=Utility;

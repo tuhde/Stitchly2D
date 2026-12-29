@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.tuhde.Stitchly2D</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Stitchly2D</name>
+  <summary>Turn sewing patterns into knitting instructions</summary>
+  <developer id="io.github.tuhde">
+    <name>tuhde</name>
+  </developer>
+  <description>
+    <p>Stitchly2D turns pattern files from Seamly2D into something you can knit. Open a pattern with its
+    measurements, enter the size of one stitch, and get a stitch chart and written instructions for every piece.</p>
+    <p>It comes with Guider, a knitting guide that follows a row counter, and Yarnbox, a yarn inventory.</p>
+  </description>
+  <launchable type="desktop-id">stitchly2d.desktop</launchable>
+  <url type="homepage">https://github.com/tuhde/Stitchly2D</url>
+  <url type="bugtracker">https://github.com/tuhde/Stitchly2D/issues</url>
+  <content_rating type="oars-1.1"/>
+</component>

@@ -22,6 +22,12 @@ include(../stitchly2d/warnings.pri)
 
 CONFIG -= precompile_header
 
+macx {
+    ICON = $$PWD/../../../share/icons/stitchly2d.icns
+    QMAKE_TARGET_BUNDLE_PREFIX = io.github.tuhde
+}
+win32: RC_ICONS = $$PWD/../../../share/icons/stitchly2d.ico
+
 unix:!macx {
     QMAKE_RPATHDIR += $$[QT_INSTALL_LIBS]
     isEmpty(PREFIX): PREFIX = /usr/local
@@ -38,5 +44,5 @@ for(lib, LIBNAMES) {
     LIBS += -L$$OUT_PWD/../../libs/$${lib}/$${DESTDIR}/ -l$${lib}
     INCLUDEPATH += $$PWD/../../libs/$${lib}
     DEPENDPATH += $$PWD/../../libs/$${lib}
-    PRE_TARGETDEPS += $$OUT_PWD/../../libs/$${lib}/$${DESTDIR}/lib$${lib}.a
+    PRE_TARGETDEPS += $$OUT_PWD/../../libs/$${lib}/$${DESTDIR}/$${LIB_PREFIX}$${lib}.$${LIB_SUFFIX}
 }

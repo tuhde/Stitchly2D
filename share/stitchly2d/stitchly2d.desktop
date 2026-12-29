@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Stitchly2D
+Comment=Turn sewing patterns into knitting instructions
+Comment[de]=Aus Schnittmustern Strickanleitungen machen
+Exec=stitchly2d %f
+Icon=stitchly2d
+Terminal=false
+Categories=Graphics;

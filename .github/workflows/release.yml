@@ -1,0 +1,247 @@
+name: Release
+
+# Pushing a tag like v0.1.0 builds all packages and publishes them as a GitHub release.
+# A manual run or a pull request that touches the packaging only builds them (see the run's artifacts).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'packaging/**'
+      - '**.pro'
+      - '**.pri'
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.8.3'
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+            echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "tag must look like v1.2.3"; exit 1; }
+          else
+            version=0.0.0+git${GITHUB_SHA::8}
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential git ca-certificates pkg-config \
+            qt6-base-dev qt6-base-dev-tools qt6-svg-dev qt6-multimedia-dev qt6-tools-dev-tools qt6-l10n-tools \
+            libxerces-c-dev libgpiod-dev libqtermwidget-dev xvfb xauth fonts-dejavu-core
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and test
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir build && cd build
+          qmake6 ../Stitchly2D.pro CONFIG+=release
+          make -j"$(nproc)"
+          xvfb-run -a make check
+          sh ../src/test/smoke_test.sh src/app/stitchly2d/bin/stitchly2d
+
+  deb:
+    needs: [version, test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: 'debian:trixie', suffix: debian13, runner: ubuntu-24.04 }
+          - { image: 'debian:trixie', suffix: debian13, runner: ubuntu-24.04-arm } # Raspberry Pi OS
+          - { image: 'ubuntu:26.04', suffix: ubuntu26.04, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential git ca-certificates pkg-config fakeroot dpkg-dev \
+            qt6-base-dev qt6-base-dev-tools qt6-svg-dev qt6-multimedia-dev qt6-tools-dev-tools qt6-l10n-tools \
+            libxerces-c-dev libgpiod-dev libqtermwidget-dev
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build package
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          packaging/deb/build-deb.sh
+      - name: Install and try the package
+        run: |
+          apt-get install -y --no-install-recommends ./dist/*.deb
+          sh src/test/smoke_test.sh /usr/bin/stitchly2d
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb-${{ matrix.suffix }}-${{ strategy.job-index }}
+          path: dist/*.deb
+          if-no-files-found: error
+
+  appimage:
+    needs: [version, test]
+    runs-on: ubuntu-22.04 # old enough for the AppImage to run on many distributions
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxerces-c-dev libfuse2 libxcb-cursor0 libxkbcommon-x11-0 libpulse-dev
+          for tool in linuxdeploy linuxdeploy-plugin-qt; do
+            sudo wget -q "https://github.com/linuxdeploy/$tool/releases/download/continuous/$tool-x86_64.AppImage" \
+              -O "/usr/local/bin/$tool-x86_64.AppImage"
+            sudo chmod +x "/usr/local/bin/$tool-x86_64.AppImage"
+          done
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+          modules: qtmultimedia
+      - name: Build AppImage
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: packaging/appimage/build-appimage.sh
+      - name: Try it
+        run: sh src/test/smoke_test.sh "$(ls "$PWD"/dist/*.AppImage)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  flatpak:
+    needs: [version, test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          # flatpak-builder needs unprivileged user namespaces, which Ubuntu 24.04 restricts
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build bundle
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          flatpak-builder --user --install-deps-from=flathub --repo=build-flatpak/repo --install --force-clean \
+            build-flatpak/app packaging/flatpak/io.github.tuhde.Stitchly2D.yml
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            build-flatpak/repo "dist/Stitchly2D-$VERSION-${{ matrix.arch }}.flatpak" io.github.tuhde.Stitchly2D
+      - name: Try it
+        run: |
+          flatpak run --filesystem="$PWD" io.github.tuhde.Stitchly2D \
+            --cli "$PWD/src/test/data/patterns/male_shirt.sm2d" | grep '^17 piece(s)'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: dist/*.flatpak
+          if-no-files-found: error
+
+  macos:
+    needs: [version, test]
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jurplel/install-qt-action@v4
+        with:
+          # 6.8 links the AGL framework, which the macOS 26 SDK no longer has
+          version: '6.11.3'
+          cache: true
+          modules: qtmultimedia
+      - name: Build disk image
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: packaging/macos/build-dmg.sh
+      - name: Try it
+        run: sh src/test/smoke_test.sh "$PWD/build-macos/dmg/Stitchly2D.app/Contents/MacOS/stitchly2d"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  windows:
+    needs: [version, test]
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          cache: true
+          modules: qtmultimedia
+      - uses: TheMrMilchmann/setup-msvc-dev@v4.1.0
+        with:
+          arch: x64
+      - name: Build zip and installer
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $env:PATH = "$env:PATH;C:\Program Files\Git\bin;C:\Program Files (x86)\NSIS"
+          packaging/windows/build.ps1
+      - name: Try it
+        shell: bash
+        run: sh src/test/smoke_test.sh "$PWD/build-windows/stage/stitchly2d.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [version, deb, appimage, flatpak, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          (cd dist && sha256sum -- * > ../SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Stitchly2D $VERSION" --generate-notes

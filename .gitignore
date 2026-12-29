@@ -10,3 +10,7 @@ obj/
 rcc/
 uic/
 bin/
+dist/
+.flatpak-builder/
+# made by the macOS packaging
+share/icons/*.icns

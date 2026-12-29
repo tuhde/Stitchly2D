@@ -1,0 +1,61 @@
+id: io.github.tuhde.Stitchly2D
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+command: stitchly2d
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --socket=pulseaudio
+  # patterns refer to their measurement files by path, so single-file access is not enough
+  - --filesystem=home
+  # the optional MCP server listens on 127.0.0.1
+  - --share=network
+cleanup:
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+modules:
+  - name: xerces-c
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_LIBDIR=lib
+      - -Dnetwork=OFF
+    sources:
+      - type: archive
+        url: https://archive.apache.org/dist/xerces/c/3/sources/xerces-c-3.3.0.tar.gz
+        sha256: 9555f1d06f82987fbb4658862705515740414fd34b4db6ad2ed76a2dc08d3bde
+      # Xerces insists on C++14, but the runtime's ICU headers need C++17
+      - type: shell
+        commands:
+          - sed -i 's/set(CMAKE_CXX_STANDARD 14)/set(CMAKE_CXX_STANDARD 17)/' CMakeLists.txt
+
+  - name: stitchly2d
+    buildsystem: simple
+    build-commands:
+      # qmake ignores LDFLAGS, so name the directory of our Xerces-C
+      - qmake6 Stitchly2D.pro PREFIX=/app CONFIG+=release CONFIG+=noTests QMAKE_LIBDIR+=/app/lib
+      - make -j$FLATPAK_BUILDER_N_JOBS
+      - make install
+      # Flatpak only exports desktop files and icons that start with the application id
+      - |
+        cd /app/share
+        id=io.github.tuhde.Stitchly2D
+        mv applications/stitchly2d.desktop applications/$id.desktop
+        mv applications/guider.desktop applications/$id.guider.desktop
+        mv applications/yarnbox.desktop applications/$id.yarnbox.desktop
+        mv icons/hicolor/scalable/apps/stitchly2d.svg icons/hicolor/scalable/apps/$id.svg
+        mv icons/hicolor/256x256/apps/stitchly2d.png icons/hicolor/256x256/apps/$id.png
+        sed -i "s/^Icon=.*/Icon=$id/" applications/$id*.desktop
+        sed -i "s/>stitchly2d\.desktop</>$id.desktop</" metainfo/$id.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .flatpak-builder
+          - build-flatpak
+          - build
+          - dist
