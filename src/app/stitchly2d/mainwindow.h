@@ -16,6 +16,7 @@
 #include "../../libs/stitchcore/shaping.h"
 #include "../../libs/stitchcore/stitchgrid.h"
 #include "../../libs/stitchcore/yarn.h"
+#include "../../libs/stitchcore/yarnboxes.h"
 
 class McpIntegration;
 class QCheckBox;
@@ -114,16 +115,21 @@ public:
     const stitchcore::StitchCatalog &catalog() const { return m_catalog; }
 
     // ---- Yarns
-    /** The user's yarns (yarns.json). Replacing them here does not touch the file; the Yarns dialog saves it. */
+    /** The user's yarns, of all yarn boxes. Replacing them here does not touch the files; the Yarns dialog saves them. */
     const stitchcore::YarnInventory &yarnInventory() const { return m_yarnInventory; }
     void setYarnInventory(const stitchcore::YarnInventory &inventory);
-    /** Reads yarns.json again if it changed since this window read or wrote it (the guider takes used yarn from the stock). True if it did. */
+    /** Reads the yarn boxes again if one changed since this window read or wrote it (the guider takes used yarn from the stock). True if it did. */
     bool reloadYarnsIfChanged();
-    /** Saves the inventory to yarns.json and uses it. Asks before replacing a file that changed since it was read or that could not be read. */
+    /**
+     * Saves the inventory into the yarn boxes (each yarn into the box that holds it, new yarns into the main box) and
+     * uses it. Asks before replacing a box file that changed since it was read or that could not be read.
+     */
     bool commitYarns(const stitchcore::YarnInventory &edited);
-    /** Question before overwriting yarns.json; returns true for yes. Replaced by the tests. */
+    /** Question before overwriting a yarn file; returns true for yes. Replaced by the tests. */
     using YarnPrompt = std::function<bool(const QString &text)>;
     void setYarnPrompt(const YarnPrompt &prompt) { m_yarnPrompt = prompt; }
+    /** The name of the yarn box that holds the yarn (the main box for a yarn not saved yet). */
+    QString yarnBoxName(const QString &yarnId) const;
     /** The yarn chosen for each slot ("main", or the color name of a color pattern). */
     QMap<QString, stitchcore::YarnRef> yarnRefs() const { return m_yarns; }
     /** Choose a yarn of the inventory for a slot; an empty id takes the yarn off the slot. */
@@ -255,9 +261,8 @@ private:
     QPushButton        *m_addOverlay = nullptr;
     QPushButton        *m_removeOverlay = nullptr;
     stitchcore::YarnInventory m_yarnInventory;
-    QDateTime           m_yarnFileTime;      //!< modification time of yarns.json when this window read or wrote it
+    stitchcore::YarnBoxes m_yarnBoxes;       //!< the yarn files as last read or written
     YarnPrompt          m_yarnPrompt;
-    QString             m_yarnLoadError;     //!< why yarns.json could not be read; it is then not overwritten without asking
     QMap<QString, stitchcore::YarnRef> m_yarns;   //!< by slot
     QDockWidget        *m_yarnDock = nullptr;
     QWidget            *m_yarnPanel = nullptr;

@@ -1,6 +1,7 @@
 // yarnbox - the yarn inventory of Stitchly2D on its own. GPLv3, see LICENSE.
 //
-// Edits yarns.json, the file the editor and the guider use. No pattern loader, so it starts fast, also on a small computer.
+// Edits the yarn boxes the editor and the guider use: yarns.json and the files of the "yarnboxes" folder next to it.
+// No pattern loader, so it starts fast, also on a small computer.
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QLocale>
@@ -22,7 +23,7 @@ int main(int argc, char *argv[])
     parser.setApplicationDescription(QCoreApplication::translate("main", "Edits the yarn inventory of Stitchly2D."));
     parser.addHelpOption();
     parser.addPositionalArgument(QStringLiteral("file"),
-                                 QCoreApplication::translate("main", "Yarn file; default: the one the editor and the guider use."));
+                                 QCoreApplication::translate("main", "Main yarn file (its boxes are in the folder yarnboxes next to it); default: the one the editor and the guider use."));
     QCommandLineOption langOption(QStringLiteral("lang"),
         QCoreApplication::translate("main", "Language for this run, for example de_DE (default: the system language)."), QStringLiteral("locale"));
     parser.addOption(langOption);

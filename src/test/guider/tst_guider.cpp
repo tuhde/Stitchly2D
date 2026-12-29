@@ -65,6 +65,7 @@ private slots:
     void yarnNotAskedWithoutInventory();
     void yarnShownInTheBar();
     void yarnDeductedWhenFinished();
+    void yarnDeductedInItsBox();
     void yarnMainFromOption();
     void cursorFollowsTouchScreen();
     void blockButtons();
@@ -317,6 +318,37 @@ void TstGuider::yarnDeductedWhenFinished()
     GuideWindow w2;
     QVERIFY(!w2.loadYarns(bad.fileName(), &error));
     QVERIFY(w2.yarnInventory().yarns().isEmpty());
+}
+
+void TstGuider::yarnDeductedInItsBox()
+{
+    QTemporaryDir dir;
+    const QString mainFile = dir.filePath("yarns.json");
+    stitchcore::YarnInventory main, attic;
+    main.set(testYarn("Other", 500));
+    const stitchcore::Yarn y = testYarn("Boxed", 100000);
+    attic.set(y);
+    QVERIFY(main.save(mainFile));
+    QVERIFY(QDir().mkpath(stitchcore::yarnBoxFolder(mainFile)));
+    const QString atticFile = stitchcore::yarnBoxPath(mainFile, "Attic");
+    QVERIFY(attic.save(atticFile));
+    const QDateTime mainTime = QFileInfo(mainFile).lastModified();
+    QTest::qSleep(1100);
+    GuideWindow w;
+    QString error;
+    QVERIFY2(w.loadYarns(mainFile, &error), qPrintable(error));
+    QCOMPARE(w.yarnInventory().size(), 2);                     // the yarns of all boxes
+    DialogWatch watch;
+    w.setDeductPrompt([](const QString &) { return true; });
+    const QString file = projectFile(dir, stitchcore::KnitMethod::Flat, QString(),
+                                     {{QStringLiteral("main"), {y.id, y.displayName(), y.colorHex}}});
+    QVERIFY(w.openFile(file));
+    const qreal need = w.yarnNeeded(w.piece()).value("main");
+    w.setRow(w.rowCount() + 1);                                // the bind-off
+    stitchcore::YarnInventory saved;
+    QVERIFY(stitchcore::YarnInventory::load(atticFile, saved, &error));
+    QVERIFY(qAbs(saved.find(y.id)->stockMeters() - (100000 - need)) < 1e-6);
+    QCOMPARE(QFileInfo(mainFile).lastModified(), mainTime);    // the main box was not touched
 }
 
 void TstGuider::yarnMainFromOption()

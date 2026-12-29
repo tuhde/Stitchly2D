@@ -26,6 +26,7 @@ HEADERS += \
     instructions.h \
     passes.h \
     yarn.h \
+    yarnboxes.h \
     yarn_estimate.h
 
 SOURCES += \
@@ -40,4 +41,5 @@ SOURCES += \
     instructions.cpp \
     passes.cpp \
     yarn.cpp \
+    yarnboxes.cpp \
     yarn_estimate.cpp

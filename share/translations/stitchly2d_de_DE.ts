@@ -1454,10 +1454,6 @@ Maschen und Muster: Katalog &gt; Katalog bearbeiten.</translation>
         <translation>Maschenprobe des Garns für %1 Maschenarten übernommen</translation>
     </message>
     <message>
-        <source>The yarn file %1 could not be read (%2). Saving replaces it. Save anyway?</source>
-        <translation>Die Garndatei %1 konnte nicht gelesen werden (%2). Beim Speichern wird sie ersetzt. Trotzdem speichern?</translation>
-    </message>
-    <message>
         <source>Yarns saved</source>
         <translation>Garne gespeichert</translation>
     </message>
@@ -1470,8 +1466,20 @@ Maschen und Muster: Katalog &gt; Katalog bearbeiten.</translation>
         <translation>Die Garndatei hat sich geändert und wurde neu gelesen.</translation>
     </message>
     <message>
-        <source>The yarn file %1 changed while you edited, for example the guider took used yarn from the stock. Overwrite it with your changes?</source>
-        <translation>Die Garndatei %1 hat sich während der Bearbeitung geändert, zum Beispiel weil der Guider verbrauchtes Garn vom Bestand abgezogen hat. Mit den eigenen Änderungen überschreiben?</translation>
+        <source>The yarn file %1 could not be read (%2). Saving replaces it.</source>
+        <translation>Die Garndatei %1 konnte nicht gelesen werden (%2). Speichern ersetzt sie.</translation>
+    </message>
+    <message>
+        <source>The yarn file %1 changed while you edited, for example the guider took used yarn from the stock.</source>
+        <translation>Die Garndatei %1 wurde während der Bearbeitung geändert, zum Beispiel hat der Strickführer verbrauchtes Garn vom Bestand abgezogen.</translation>
+    </message>
+    <message>
+        <source>%1
+
+Save your changes anyway?</source>
+        <translation>%1
+
+Deine Änderungen trotzdem speichern?</translation>
     </message>
 </context>
 <context>
@@ -1666,6 +1674,29 @@ Maschen und Muster: Katalog &gt; Katalog bearbeiten.</translation>
     <message>
         <source>none</source>
         <translation>keine</translation>
+    </message>
+</context>
+<context>
+    <name>MoveYarnsDialog</name>
+    <message>
+        <source>Move yarns</source>
+        <translation>Garne umräumen</translation>
+    </message>
+    <message>
+        <source>Move &gt;</source>
+        <translation>Verschieben &gt;</translation>
+    </message>
+    <message>
+        <source>&lt; Move</source>
+        <translation>&lt; Verschieben</translation>
+    </message>
+    <message>
+        <source>Select yarns and move them to the other box. They are saved with Save.</source>
+        <translation>Wähle Garne aus und verschiebe sie in die andere Kiste. Gespeichert wird mit Speichern.</translation>
+    </message>
+    <message>
+        <source>(unnamed)</source>
+        <translation>(ohne Namen)</translation>
     </message>
 </context>
 <context>
@@ -2102,6 +2133,48 @@ Das aktuelle Projekt hat nicht gespeicherte Änderungen, die verloren gehen.</tr
     </message>
 </context>
 <context>
+    <name>StitchType</name>
+    <message>
+        <source>Stockinette</source>
+        <translation>Glatt rechts</translation>
+    </message>
+    <message>
+        <source>Garter</source>
+        <translation>Kraus rechts</translation>
+    </message>
+    <message>
+        <source>1:1 rib</source>
+        <translation>Rippen 1:1</translation>
+    </message>
+    <message>
+        <source>2:2 rib</source>
+        <translation>Rippen 2:2</translation>
+    </message>
+    <message>
+        <source>Patent</source>
+        <translation>Patent</translation>
+    </message>
+</context>
+<context>
+    <name>SwatchType</name>
+    <message>
+        <source>German (per 10 cm)</source>
+        <translation>Deutsch (pro 10 cm)</translation>
+    </message>
+    <message>
+        <source>UK (per 10 cm)</source>
+        <translation>UK (pro 10 cm)</translation>
+    </message>
+    <message>
+        <source>US (per 4 in)</source>
+        <translation>US (pro 4 Zoll)</translation>
+    </message>
+    <message>
+        <source>mm per stitch and row</source>
+        <translation>mm pro Masche und Reihe</translation>
+    </message>
+</context>
+<context>
     <name>VPattern</name>
     <message>
         <source>Error not unique id.</source>
@@ -2370,6 +2443,30 @@ Das aktuelle Projekt hat nicht gespeicherte Änderungen, die verloren gehen.</tr
         <source>not a yarn file (%1)</source>
         <translation>Keine Garndatei (%1)</translation>
     </message>
+    <message>
+        <source>A box needs a name.</source>
+        <translation>Eine Kiste braucht einen Namen.</translation>
+    </message>
+    <message>
+        <source>A box name must not start with a dot or a space.</source>
+        <translation>Ein Kistenname darf nicht mit einem Punkt oder Leerzeichen beginnen.</translation>
+    </message>
+    <message>
+        <source>A box name must not contain %1</source>
+        <translation>Ein Kistenname darf nicht %1 enthalten</translation>
+    </message>
+    <message>
+        <source>Main box</source>
+        <translation>Hauptkiste</translation>
+    </message>
+    <message>
+        <source>There is already a box named &quot;%1&quot;.</source>
+        <translation>Es gibt schon eine Kiste mit dem Namen „%1“.</translation>
+    </message>
+    <message>
+        <source>The file %1 is already there.</source>
+        <translation>Die Datei %1 gibt es schon.</translation>
+    </message>
 </context>
 <context>
     <name>YarnDialog</name>
@@ -2443,18 +2540,6 @@ Das aktuelle Projekt hat nicht gespeicherte Änderungen, die verloren gehen.</tr
         <translation>Garnkiste - %1[*]</translation>
     </message>
     <message>
-        <source>%1 could not be read: %2</source>
-        <translation>%1 konnte nicht gelesen werden: %2</translation>
-    </message>
-    <message>
-        <source>%1 yarns in %2</source>
-        <translation>%1 Garne in %2</translation>
-    </message>
-    <message>
-        <source>The file could not be read, so it is not overwritten. Fix or remove it, then choose Reload.</source>
-        <translation>Die Datei konnte nicht gelesen werden und wird deshalb nicht überschrieben. Repariere oder entferne sie und wähle dann „Neu laden“.</translation>
-    </message>
-    <message>
         <source>%1 was changed after it was read (the guider may have taken used yarn from the stock). Overwrite it with what you see here? Choose No, then Reload to see the new stock.</source>
         <translation>%1 wurde nach dem Einlesen geändert (vielleicht hat der Strickführer verbrauchtes Garn vom Vorrat abgezogen). Mit dem überschreiben, was du hier siehst? Wähle „Nein“ und dann „Neu laden“, um den neuen Vorrat zu sehen.</translation>
     </message>
@@ -2467,12 +2552,130 @@ Das aktuelle Projekt hat nicht gespeicherte Änderungen, die verloren gehen.</tr
         <translation>Nicht gespeichert: Die Datei wurde geändert.</translation>
     </message>
     <message>
-        <source>Saved to %1</source>
-        <translation>In %1 gespeichert</translation>
-    </message>
-    <message>
         <source>The yarns have unsaved changes.</source>
         <translation>Die Garne haben ungespeicherte Änderungen.</translation>
+    </message>
+    <message>
+        <source>&amp;New box...</source>
+        <translation>&amp;Neue Kiste...</translation>
+    </message>
+    <message>
+        <source>&amp;Move yarns...</source>
+        <translation>Garne &amp;umräumen...</translation>
+    </message>
+    <message>
+        <source>Yarn boxes</source>
+        <translation>Garnkisten</translation>
+    </message>
+    <message>
+        <source>New box</source>
+        <translation>Neue Kiste</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Umbenennen</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Move yarns...</source>
+        <translation>Garne umräumen...</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source> - could not be read</source>
+        <translation> - nicht lesbar</translation>
+    </message>
+    <message>
+        <source>%1
+%2</source>
+        <translation>%1
+%2</translation>
+    </message>
+    <message>
+        <source>Could not be read: %1</source>
+        <translation>Nicht lesbar: %1</translation>
+    </message>
+    <message>
+        <source>%1 yarns in %2 boxes</source>
+        <translation>%1 Garne in %2 Kisten</translation>
+    </message>
+    <message>
+        <source>Every yarn needs a brand or a name (box %1).</source>
+        <translation>Jedes Garn braucht eine Marke oder einen Namen (Kiste %1).</translation>
+    </message>
+    <message>
+        <source>%1 could not be read, so it is not overwritten. Fix or remove it, then choose Reload.</source>
+        <translation>%1 konnte nicht gelesen werden und wird deshalb nicht überschrieben. Repariere oder entferne die Datei und wähle dann Neu laden.</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Nothing to save</source>
+        <translation>Nichts zu speichern</translation>
+    </message>
+    <message>
+        <source>Saved %1 boxes</source>
+        <translation>%1 Kisten gespeichert</translation>
+    </message>
+    <message>
+        <source>New box %1</source>
+        <translation>Neue Kiste %1</translation>
+    </message>
+    <message>
+        <source>The main box cannot be renamed.</source>
+        <translation>Die Hauptkiste kann nicht umbenannt werden.</translation>
+    </message>
+    <message>
+        <source>There is already a box named &quot;%1&quot;.</source>
+        <translation>Es gibt schon eine Kiste mit dem Namen „%1“.</translation>
+    </message>
+    <message>
+        <source>The file %1 is already there.</source>
+        <translation>Die Datei %1 gibt es schon.</translation>
+    </message>
+    <message>
+        <source>%1 could not be renamed.</source>
+        <translation>%1 konnte nicht umbenannt werden.</translation>
+    </message>
+    <message>
+        <source>The main box cannot be deleted.</source>
+        <translation>Die Hauptkiste kann nicht gelöscht werden.</translation>
+    </message>
+    <message>
+        <source>The box %1 is not empty. Move its yarns to another box first.</source>
+        <translation>Die Kiste %1 ist nicht leer. Räume ihre Garne zuerst in eine andere Kiste.</translation>
+    </message>
+    <message>
+        <source>%1 changed or could not be read. Choose Reload first.</source>
+        <translation>%1 wurde geändert oder ist nicht lesbar. Wähle zuerst Neu laden.</translation>
+    </message>
+    <message>
+        <source>Delete the empty box %1?</source>
+        <translation>Die leere Kiste %1 löschen?</translation>
+    </message>
+    <message>
+        <source>%1 could not be deleted.</source>
+        <translation>%1 konnte nicht gelöscht werden.</translation>
+    </message>
+    <message>
+        <source>Name of the new box:</source>
+        <translation>Name der neuen Kiste:</translation>
+    </message>
+    <message>
+        <source>New name of the box:</source>
+        <translation>Neuer Name der Kiste:</translation>
+    </message>
+    <message>
+        <source>Make a second box first (New box).</source>
+        <translation>Lege zuerst eine zweite Kiste an (Neue Kiste).</translation>
     </message>
 </context>
 <context>
@@ -2618,8 +2821,8 @@ Das aktuelle Projekt hat nicht gespeicherte Änderungen, die verloren gehen.</tr
         <translation>Bearbeitet den Garnbestand von Stitchly2D.</translation>
     </message>
     <message>
-        <source>Yarn file; default: the one the editor and the guider use.</source>
-        <translation>Garndatei; Standard: die, die der Editor und der Strickführer verwenden.</translation>
+        <source>Main yarn file (its boxes are in the folder yarnboxes next to it); default: the one the editor and the guider use.</source>
+        <translation>Haupt-Garndatei (ihre Kisten liegen im Ordner yarnboxes daneben); Standard: die, die der Editor und der Strickführer verwenden.</translation>
     </message>
 </context>
 <context>
@@ -2735,10 +2938,6 @@ Das aktuelle Projekt hat nicht gespeicherte Änderungen, die verloren gehen.</tr
         <translation>Notizen</translation>
     </message>
     <message>
-        <source>What this yarn knits to with a basic stitch (swatch, per 10 cm). Yarn per stitch is optional: measure it for a better estimate.</source>
-        <translation>Was dieses Garn mit einer Grundmasche ergibt (Maschenprobe, pro 10 cm). Garn pro Masche ist optional: Miss es für eine bessere Schätzung.</translation>
-    </message>
-    <message>
         <source>Stitch</source>
         <translation>Masche</translation>
     </message>
@@ -2809,6 +3008,30 @@ Das aktuelle Projekt hat nicht gespeicherte Änderungen, die verloren gehen.</tr
     <message>
         <source>Every yarn needs a brand or a name.</source>
         <translation>Jedes Garn braucht eine Marke oder einen Namen.</translation>
+    </message>
+    <message>
+        <source> mm/stitch</source>
+        <translation> mm/Masche</translation>
+    </message>
+    <message>
+        <source> mm/row</source>
+        <translation> mm/Reihe</translation>
+    </message>
+    <message>
+        <source> / 4 in</source>
+        <translation> / 4 Zoll</translation>
+    </message>
+    <message>
+        <source> / 10 cm</source>
+        <translation> / 10 cm</translation>
+    </message>
+    <message>
+        <source>What this yarn knits to with a basic stitch (swatch). Yarn per stitch is optional: measure it for a better estimate.</source>
+        <translation>Was dieses Garn mit einer Grundmasche ergibt (Maschenprobe). Garn pro Masche ist optional: Miss es für eine bessere Schätzung.</translation>
+    </message>
+    <message>
+        <source>Swatch</source>
+        <translation>Maschenprobe</translation>
     </message>
 </context>
 </TS>

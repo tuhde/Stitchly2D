@@ -572,24 +572,18 @@ using namespace stitchcore;
 
 bool GuideWindow::loadYarns(const QString &path, QString *error)
 {
-    YarnInventory inventory;
-    if (!YarnInventory::load(path, inventory, error))
-    {
-        m_inventory = YarnInventory();
-        m_yarnPath.clear();                  // an unreadable file is left alone
-        updateView();
-        return false;
-    }
-    m_inventory = inventory;
-    m_yarnPath = path;
+    m_yarnBoxes = YarnBoxes(path);
+    const bool ok = m_yarnBoxes.load(error);      // an unreadable box has no yarns here and is left alone
+    m_inventory = m_yarnBoxes.combined();
+    m_yarnsFromFiles = true;
     updateView();
-    return true;
+    return ok;
 }
 
 void GuideWindow::setYarnInventory(const YarnInventory &inventory)
 {
     m_inventory = inventory;
-    m_yarnPath.clear();
+    m_yarnsFromFiles = false;
     updateView();
 }
 
@@ -833,12 +827,16 @@ void GuideWindow::offerYarnDeduction()
             consumeYarn(*y, qMin(it.value(), y->stockMeters()));
         }
     }
-    if (!m_yarnPath.isEmpty())
+    if (m_yarnsFromFiles)
     {
-        QString error;
-        if (!m_inventory.save(m_yarnPath, &error))
+        // write only the boxes whose yarns were used, never one that could not be read
+        for (int box : m_yarnBoxes.distribute(m_inventory))
         {
-            QMessageBox::warning(this, tr("Yarn"), tr("The yarn stock could not be saved: %1").arg(error));
+            QString error;
+            if (m_yarnBoxes.boxes().at(box).loadError.isEmpty() && !m_yarnBoxes.save(box, &error))
+            {
+                QMessageBox::warning(this, tr("Yarn"), tr("The yarn stock could not be saved: %1").arg(error));
+            }
         }
     }
     updateView();

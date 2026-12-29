@@ -515,7 +515,7 @@ void registerStitchTools(McpToolRegistry &registry, MainWindow *w)
     // ---- Yarns -------------------------------------------------------------------------------------------------------
     registry.registerTool(tool(w,
         QStringLiteral("get_yarns"),
-        QStringLiteral("The yarn inventory (brand, name, color, stock in skeins and meters, gauges per basic stitch), the "
+        QStringLiteral("The yarn inventory (brand, name, color, stock in skeins and meters, gauges per basic stitch, the yarn box it is kept in), the "
                        "yarn chosen for each slot of the open project (\"main\" and the color names of color patterns) "
                        "and, per slot, the meters the project needs and whether the stock is enough."),
         noArguments, true, [w](const QJsonObject &) {
@@ -523,6 +523,7 @@ void registerStitchTools(McpToolRegistry &registry, MainWindow *w)
             for (const Yarn &y : w->yarnInventory().yarns())
             {
                 QJsonObject o = y.toJson();
+                o.insert(QStringLiteral("box"), w->yarnBoxName(y.id));
                 o.insert(QStringLiteral("stockMeters"), y.stockMeters());
                 yarns.append(o);
             }
@@ -562,11 +563,13 @@ void registerStitchTools(McpToolRegistry &registry, MainWindow *w)
                 {QStringLiteral("partialMeters"), num(QStringLiteral("Meters left on an opened skein."))},
                 {QStringLiteral("gauges"), QJsonObject{{QStringLiteral("type"), QStringLiteral("array")},
                     {QStringLiteral("description"), QStringLiteral("Gauges: {stitchType, stitchWidthMm, rowHeightMm, "
-                                                                   "yarnPerStitchMm (optional, 0 = estimate)}.")},
+                                                                   "yarnPerStitchMm (optional, 0 = estimate), swatch (optional)}. The size is always in mm; "
+                                                                   "swatch only says how the user sees it.")},
                     {QStringLiteral("items"), object({{QStringLiteral("stitchType"), str(QStringLiteral("Basic stitch name."))},
                                                       {QStringLiteral("stitchWidthMm"), num(QStringLiteral("Stitch width in mm."))},
                                                       {QStringLiteral("rowHeightMm"), num(QStringLiteral("Row height in mm."))},
-                                                      {QStringLiteral("yarnPerStitchMm"), num(QStringLiteral("Yarn per stitch in mm."))}},
+                                                      {QStringLiteral("yarnPerStitchMm"), num(QStringLiteral("Yarn per stitch in mm."))},
+                                                      {QStringLiteral("swatch"), str(QStringLiteral("How the swatch is shown: \"internal\" (mm per stitch and row, the default), \"de\" or \"uk\" (stitches and rows per 10 cm), \"us\" (per 4 in)."))}},
                                                      {QStringLiteral("stitchType"), QStringLiteral("stitchWidthMm"), QStringLiteral("rowHeightMm")})}}}}),
         false, [w](const QJsonObject &a) {
             YarnInventory inventory = w->yarnInventory();
@@ -618,6 +621,10 @@ void registerStitchTools(McpToolRegistry &registry, MainWindow *w)
                     gauge.size.stitchWidthMm = g.value(QStringLiteral("stitchWidthMm")).toDouble();
                     gauge.size.rowHeightMm = g.value(QStringLiteral("rowHeightMm")).toDouble();
                     gauge.yarnPerStitchMm = g.value(QStringLiteral("yarnPerStitchMm")).toDouble();
+                    if (!swatchTypeFromKey(g.value(QStringLiteral("swatch")).toString(QStringLiteral("internal")), gauge.swatch))
+                    {
+                        return McpToolResult::error(QStringLiteral("swatch must be \"internal\", \"de\", \"uk\" or \"us\"."));
+                    }
                     if (gauge.stitchType.isEmpty() || !gauge.size.isValid())
                     {
                         return McpToolResult::error(QStringLiteral("Every gauge needs a stitchType and a stitchWidthMm and rowHeightMm above 0."));

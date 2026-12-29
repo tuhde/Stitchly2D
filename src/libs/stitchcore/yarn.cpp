@@ -61,7 +61,8 @@ QJsonObject Yarn::toJson() const
         gaugeArray.append(QJsonObject{{"stitchType", g.stitchType},
                                       {"stitchWidthMm", g.size.stitchWidthMm},
                                       {"rowHeightMm", g.size.rowHeightMm},
-                                      {"yarnPerStitchMm", g.yarnPerStitchMm}});
+                                      {"yarnPerStitchMm", g.yarnPerStitchMm},
+                                      {"swatch", swatchTypeKey(g.swatch)}});
     }
     return QJsonObject{{"id", id},           {"brand", brand},       {"name", name},
                        {"fiber", fiber},     {"weightClass", weightClass},
@@ -102,6 +103,11 @@ bool Yarn::fromJson(const QJsonObject &o, Yarn &out)
         yg.size.stitchWidthMm = g.value("stitchWidthMm").toDouble();
         yg.size.rowHeightMm = g.value("rowHeightMm").toDouble();
         yg.yarnPerStitchMm = g.value("yarnPerStitchMm").toDouble();
+        const QString swatch = g.value("swatch").toString(swatchTypeKey(SwatchType::Internal));   // older files: none
+        if (!swatchTypeFromKey(swatch, yg.swatch))
+        {
+            return false;
+        }
         if (yg.stitchType.isEmpty() || !yg.size.isValid() || yg.yarnPerStitchMm < 0 || y.gaugeFor(yg.stitchType))
         {
             return false;
@@ -116,7 +122,7 @@ bool operator==(const YarnGauge &a, const YarnGauge &b)
 {
     return a.stitchType == b.stitchType && qFuzzyCompare(a.size.stitchWidthMm, b.size.stitchWidthMm)
            && qFuzzyCompare(a.size.rowHeightMm, b.size.rowHeightMm)
-           && qFuzzyCompare(a.yarnPerStitchMm + 1, b.yarnPerStitchMm + 1);
+           && qFuzzyCompare(a.yarnPerStitchMm + 1, b.yarnPerStitchMm + 1) && a.swatch == b.swatch;
 }
 
 bool operator==(const Yarn &a, const Yarn &b)

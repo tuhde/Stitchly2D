@@ -125,11 +125,9 @@ MainWindow::MainWindow()
         m_catalog = user;
     }
 
-    if (!YarnInventory::load(userYarnPath(), m_yarnInventory, &m_yarnLoadError))
-    {
-        m_yarnInventory = YarnInventory();      // not overwritten before the user has been asked, see commitYarns()
-    }
-    m_yarnFileTime = QFileInfo(userYarnPath()).lastModified();
+    m_yarnBoxes = YarnBoxes(userYarnPath());
+    m_yarnBoxes.load();                         // an unreadable box is not overwritten before the user has been asked, see commitYarns()
+    m_yarnInventory = m_yarnBoxes.combined();
 
     m_scene = new VMainGraphicsScene(this);
     m_view = new VMainGraphicsView(this);
@@ -1511,7 +1509,6 @@ void MainWindow::setCatalog(const StitchCatalog &catalog, const QString &undoTex
 void MainWindow::setYarnInventory(const YarnInventory &inventory)
 {
     m_yarnInventory = inventory;
-    m_yarnLoadError.clear();
     for (auto it = m_yarns.begin(); it != m_yarns.end(); ++it)
     {
         // the snapshot of a yarn follows the inventory (renamed, recolored)
@@ -1702,56 +1699,63 @@ void MainWindow::updateYarnPanel()
 
 bool MainWindow::reloadYarnsIfChanged()
 {
-    const QFileInfo info(userYarnPath());
-    if (info.lastModified() == m_yarnFileTime && info.exists() == m_yarnFileTime.isValid())
+    if (!m_yarnBoxes.changedOnDisk())
     {
         return false;
     }
-    YarnInventory fresh;
     QString error;
-    const bool ok = YarnInventory::load(userYarnPath(), fresh, &error);
-    m_yarnFileTime = info.lastModified();
-    if (!ok)
-    {
-        m_yarnLoadError = error;                // keep what we have; saving asks first
-        return false;
-    }
-    setYarnInventory(fresh);
-    statusBar()->showMessage(tr("The yarn file changed and was read again."), 5000);
+    const bool ok = m_yarnBoxes.load(&error);    // a box that cannot be read keeps its yarns; saving asks first
+    setYarnInventory(m_yarnBoxes.combined());
+    statusBar()->showMessage(ok ? tr("The yarn file changed and was read again.") : error, 5000);
     return true;
 }
 
 bool MainWindow::commitYarns(const YarnInventory &edited)
 {
-    const QFileInfo info(userYarnPath());
-    QString question;
-    if (!m_yarnLoadError.isEmpty())
+    YarnBoxes next = m_yarnBoxes;
+    const QVector<int> changed = next.distribute(edited);
+    QStringList questions;
+    for (int box : changed)
     {
-        question = tr("The yarn file %1 could not be read (%2). Saving replaces it. Save anyway?")
-                       .arg(userYarnPath(), m_yarnLoadError);
+        const YarnBox &b = next.boxes().at(box);
+        if (!b.loadError.isEmpty())
+        {
+            questions << tr("The yarn file %1 could not be read (%2). Saving replaces it.").arg(b.path, b.loadError);
+        }
+        else if (next.changedOnDisk(box))
+        {
+            questions << tr("The yarn file %1 changed while you edited, for example the guider took used yarn from the stock.")
+                             .arg(b.path);
+        }
     }
-    else if (info.lastModified() != m_yarnFileTime || info.exists() != m_yarnFileTime.isValid())
+    if (!questions.isEmpty())
     {
-        question = tr("The yarn file %1 changed while you edited, for example the guider took used yarn from the stock. "
-                      "Overwrite it with your changes?").arg(userYarnPath());
-    }
-    if (!question.isEmpty())
-    {
+        const QString question = tr("%1\n\nSave your changes anyway?").arg(questions.join(QLatin1Char('\n')));
         const bool yes = m_yarnPrompt ? m_yarnPrompt(question)
                                       : QMessageBox::question(this, tr("Yarns"), question) == QMessageBox::Yes;
         if (!yes) return false;
     }
-    QDir().mkpath(info.absolutePath());
-    QString error;
-    if (!edited.save(userYarnPath(), &error))
+    for (int box : changed)
     {
-        QMessageBox::warning(this, tr("Yarns"), tr("The yarns could not be saved to %1: %2").arg(userYarnPath(), error));
-        return false;
+        QString error;
+        if (!next.save(box, &error))
+        {
+            QMessageBox::warning(this, tr("Yarns"), tr("The yarns could not be saved to %1: %2")
+                                                         .arg(next.boxes().at(box).path, error));
+            return false;
+        }
     }
-    m_yarnFileTime = QFileInfo(userYarnPath()).lastModified();
+    m_yarnBoxes = next;
     setYarnInventory(edited);
+    reloadYarnsIfChanged();                     // a box the user did not change but another program did: show its stock
     statusBar()->showMessage(tr("Yarns saved"), 5000);
     return true;
+}
+
+QString MainWindow::yarnBoxName(const QString &yarnId) const
+{
+    const int box = m_yarnBoxes.boxOf(yarnId);
+    return m_yarnBoxes.name(box < 0 ? 0 : box);
 }
 
 void MainWindow::editYarns()

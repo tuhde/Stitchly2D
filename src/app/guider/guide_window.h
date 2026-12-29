@@ -13,6 +13,7 @@
 
 #include "../../libs/stitchload/core/knit_job.h"
 #include "../../libs/stitchcore/yarn.h"
+#include "../../libs/stitchcore/yarnboxes.h"
 
 class QLabel;
 class QScreen;
@@ -65,7 +66,11 @@ public:
     const RowCounterConfig &counterConfig() const { return m_counterConfig; }
 
     // ---- Yarns
-    /** Reads the yarn inventory; a missing file is no yarns. The file is also where used yarn is deducted. Never overwrites an unreadable file. */
+    /**
+     * Reads the yarns of all boxes of this main yarn file (it and the "yarnboxes" folder next to it); a missing file is
+     * no yarns. Used yarn is deducted in the box that holds it. A box that cannot be read is not used and never
+     * overwritten; false with the reason if one could not be read.
+     */
     bool loadYarns(const QString &path, QString *error = nullptr);
     /** Use this inventory (and do not save it anywhere). */
     void setYarnInventory(const stitchcore::YarnInventory &inventory);
@@ -134,7 +139,8 @@ private:
     QPushButton  *m_yarnButton = nullptr;
     QLabel       *m_yarnLabel = nullptr;
     stitchcore::YarnInventory m_inventory;
-    QString       m_yarnPath;
+    stitchcore::YarnBoxes m_yarnBoxes;
+    bool          m_yarnsFromFiles = false;   //!< the inventory came from the yarn boxes: deductions are saved there
     bool          m_askForYarn = true;
     QString       m_presetMain;                                   //!< yarn id for the main slot from --yarn
     QHash<int, QMap<QString, QString>> m_yarnChoice;              //!< by piece: yarn id by slot

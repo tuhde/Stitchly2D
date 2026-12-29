@@ -17,6 +17,7 @@ struct YarnGauge
     QString    stitchType;            //!< name of a basic stitch of the catalog
     StitchSize size;                  //!< stitch width and row height of the swatch
     qreal      yarnPerStitchMm = 0;   //!< measured yarn length per stitch; 0 = use the default estimate
+    SwatchType swatch = SwatchType::Internal;   //!< how the swatch numbers are entered and shown
 };
 
 /** One entry of the yarn inventory. */

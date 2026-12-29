@@ -82,6 +82,7 @@ private slots:
     void yarnInventoryEditor();
     void toolsYarns();
     void yarnFileChangedMeanwhile();
+    void yarnBoxesInTheEditor();
 
 private:
     McpToolResult call(const QString &tool, const QJsonObject &args = QJsonObject())
@@ -1426,7 +1427,10 @@ void TstMainWindow::yarnInventoryEditor()
     QCOMPARE(y.colorHex, QString("#1234ab"));
     QCOMPARE(y.gauges.size(), 2);
     QVERIFY(y.gaugeFor("Stockinette") && y.gaugeFor("Garter"));
-    auto *rows = qobject_cast<QDoubleSpinBox *>(qobject_cast<QTableWidget *>(child("yarnGauges"))->cellWidget(0, 2));
+    auto *gaugeTable = qobject_cast<QTableWidget *>(child("yarnGauges"));
+    auto *swatch = qobject_cast<QComboBox *>(gaugeTable->cellWidget(0, 1));
+    swatch->setCurrentIndex(swatch->findData(static_cast<int>(SwatchType::German)));   // per 10 cm, whatever the locale
+    auto *rows = qobject_cast<QDoubleSpinBox *>(gaugeTable->cellWidget(0, 3));
     rows->setValue(40);
     QVERIFY(qAbs(w.inventory().yarns().first().gauges.first().size.rowsPer10cm() - 40) < 1e-6);
     qobject_cast<QPushButton *>(child("duplicateYarnButton"))->click();
@@ -1439,6 +1443,41 @@ void TstMainWindow::yarnInventoryEditor()
     QVERIFY(w.inventory().yarns().last().name.isEmpty());
     QVERIFY(!w.validate(&error));
     QVERIFY(!error.isEmpty());
+}
+
+void TstMainWindow::yarnBoxesInTheEditor()
+{
+    const QString path = stitchcore::userYarnPath();
+    const QString atticFile = stitchcore::yarnBoxPath(path, "Attic");
+    QFile::remove(path);
+    QVERIFY(QDir().mkpath(stitchcore::yarnBoxFolder(path)));
+    YarnInventory main, attic;
+    main.set(makeYarn("Main", 100, false));
+    const QString boxed = attic.set(makeYarn("Boxed", 100, false));
+    QVERIFY(main.save(path));
+    QVERIFY(attic.save(atticFile));
+    window->setYarnPrompt([](const QString &) { return true; });
+    QVERIFY(window->reloadYarnsIfChanged());
+    QCOMPARE(window->yarnInventory().size(), 2);
+    QCOMPARE(window->yarnBoxName(boxed), QString("Attic"));
+
+    // a change to the boxed yarn goes into its box, a new yarn into the main box
+    YarnInventory edited = window->yarnInventory();
+    edited.find(boxed)->skeinsInStock = 7;
+    const QString added = edited.set(makeYarn("New", 50, false));
+    QVERIFY(window->commitYarns(edited));
+    YarnInventory onDisk;
+    QVERIFY(YarnInventory::load(atticFile, onDisk));
+    QCOMPARE(onDisk.size(), 1);
+    QCOMPARE(onDisk.find(boxed)->skeinsInStock, 7);
+    QVERIFY(YarnInventory::load(path, onDisk));
+    QCOMPARE(onDisk.size(), 2);
+    QVERIFY(onDisk.find(added));
+    QCOMPARE(window->yarnBoxName(added), window->yarnBoxName(QString()));   // the main box
+    QFile::remove(atticFile);
+    QFile::remove(path);
+    QVERIFY(window->reloadYarnsIfChanged());
+    QCOMPARE(window->yarnInventory().size(), 0);
 }
 
 void TstMainWindow::yarnFileChangedMeanwhile()
@@ -1465,18 +1504,27 @@ void TstMainWindow::yarnFileChangedMeanwhile()
     QVERIFY(window->reloadYarnsIfChanged());
     QCOMPARE(window->yarnInventory().yarns().first().skeinsInStock, 1);
 
-    // changed during the editing: asks, No keeps the file
+    // changed during the editing, but the user changed nothing there: not asked, their stock stays and is shown
     QTest::qSleep(1100);
     YarnInventory newer = theirs;
     newer.find(newer.yarns().first().id)->skeinsInStock = 0;
     QVERIFY(newer.save(path));
+    QVERIFY(window->commitYarns(theirs));
+    QCOMPARE(asked, 0);
+    QCOMPARE(window->yarnInventory().yarns().first().skeinsInStock, 0);
+
+    // changed during the editing of the same yarns: asks, No keeps the file
+    QTest::qSleep(1100);
+    newer.find(newer.yarns().first().id)->skeinsInStock = 4;
+    QVERIFY(newer.save(path));
     YarnInventory edited = mine;
+    edited.find(edited.yarns().first().id)->skeinsInStock = 3;
     answer = false;
     QVERIFY(!window->commitYarns(edited));
     QCOMPARE(asked, 1);
     YarnInventory onDisk;
     QVERIFY(YarnInventory::load(path, onDisk));
-    QCOMPARE(onDisk.yarns().first().skeinsInStock, 0);
+    QCOMPARE(onDisk.yarns().first().skeinsInStock, 4);
     answer = true;
     QVERIFY(window->commitYarns(edited));
     QCOMPARE(asked, 2);

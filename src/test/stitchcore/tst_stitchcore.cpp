@@ -13,6 +13,7 @@
 #include "passes.h"
 #include "yarn.h"
 #include "yarn_estimate.h"
+#include "yarnboxes.h"
 
 using namespace stitchcore;
 
@@ -75,6 +76,8 @@ private slots:
     void methodsInProjects();
     void yarnInventoryJson();
     void yarnInventoryRefusals();
+    void swatchTypes();
+    void yarnBoxes();
     void yarnConsume();
     void yarnEstimate();
     void projectYarns();
@@ -222,7 +225,7 @@ void TstStitchCore::library()
 {
     StitchLibrary lib = StitchLibrary::withDefaults();
     QVERIFY(lib.contains("Stockinette"));
-    QVERIFY(!lib.find("2x2 rib").name.isEmpty());
+    QVERIFY(!lib.find("2:2 rib").name.isEmpty());
     QVERIFY(lib.find("nope").name.isEmpty());
     const int n = lib.types().size();
     lib.set({"Stockinette", StitchSize{4.0, 3.0}});   // replace, not add
@@ -1515,6 +1518,158 @@ void TstStitchCore::yarnInventoryRefusals()
     dup["yarns"] = list;
     QVERIFY(!YarnInventory::fromJson(dup, out, &error));
     QVERIFY(error.contains("yarn number 2"));
+}
+
+void TstStitchCore::swatchTypes()
+{
+    const StitchSize size{5.0, 3.5};
+    SwatchValues v = toSwatch(size, SwatchType::Internal);
+    QCOMPARE(v.stitches, 5.0);
+    QCOMPARE(v.rows, 3.5);
+    v = toSwatch(size, SwatchType::German);
+    QCOMPARE(v.stitches, 20.0);
+    QVERIFY(qFuzzyCompare(v.rows, 100.0 / 3.5));
+    QCOMPARE(toSwatch(size, SwatchType::UK).stitches, 20.0);
+    QVERIFY(qFuzzyCompare(toSwatch(size, SwatchType::US).stitches, 101.6 / 5.0));
+    for (SwatchType t : allSwatchTypes())
+    {
+        const StitchSize back = fromSwatch(toSwatch(size, t), t);
+        QVERIFY(qFuzzyCompare(back.stitchWidthMm, 5.0));
+        QVERIFY(qFuzzyCompare(back.rowHeightMm, 3.5));
+        SwatchType parsed = SwatchType::Internal;
+        QVERIFY(swatchTypeFromKey(swatchTypeKey(t), parsed));
+        QCOMPARE(parsed, t);
+        QVERIFY(!swatchTypeDisplayName(t).isEmpty());
+    }
+    QVERIFY(!fromSwatch(SwatchValues{0, 30}, SwatchType::German).isValid());
+    SwatchType unknown = SwatchType::US;
+    QVERIFY(!swatchTypeFromKey("metric", unknown));
+
+    // saved with the gauge; a file without it reads as internal; an unknown one is refused
+    YarnInventory inv;
+    Yarn y = sampleYarn("DK");
+    QVERIFY(!y.gauges.isEmpty());
+    y.gauges[0].swatch = SwatchType::US;
+    inv.set(y);
+    YarnInventory back;
+    QString error;
+    QVERIFY2(YarnInventory::fromJson(inv.toJson(), back, &error), qPrintable(error));
+    QCOMPARE(back.yarns().first().gauges.first().swatch, SwatchType::US);
+    QVERIFY(back == inv);
+    for (const QJsonValue swatch : {QJsonValue(), QJsonValue("metric")})
+    {
+        QJsonObject j = inv.toJson();
+        QJsonArray list = j["yarns"].toArray();
+        QJsonObject yo = list[0].toObject();
+        QJsonArray gauges = yo["gauges"].toArray();
+        QJsonObject g = gauges[0].toObject();
+        if (swatch.isUndefined() || swatch.isNull()) g.remove("swatch"); else g["swatch"] = swatch;
+        gauges[0] = g;
+        yo["gauges"] = gauges;
+        list[0] = yo;
+        j["yarns"] = list;
+        YarnInventory out;
+        const bool ok = YarnInventory::fromJson(j, out, &error);
+        if (swatch.isNull())
+        {
+            QVERIFY2(ok, qPrintable(error));
+            QCOMPARE(out.yarns().first().gauges.first().swatch, SwatchType::Internal);
+        }
+        else
+        {
+            QVERIFY(!ok);
+        }
+    }
+}
+
+void TstStitchCore::yarnBoxes()
+{
+    QTemporaryDir dir;
+    const QString main = dir.filePath("yarns.json");
+    // names
+    QVERIFY(validYarnBoxName("Sock yarn"));
+    for (const char *bad : {"", " x", ".hidden", "a/b", "a\\b", "c:d"})
+    {
+        QString error;
+        QVERIFY2(!validYarnBoxName(bad, &error), bad);
+        QVERIFY(!error.isEmpty());
+    }
+    // nothing on disk: only the empty main box
+    YarnBoxes boxes(main);
+    QVERIFY(boxes.load());
+    QCOMPARE(boxes.size(), 1);
+    QCOMPARE(boxes.combined().size(), 0);
+    QVERIFY(!boxes.changedOnDisk());
+
+    // a main box and two other boxes, sorted by name
+    YarnInventory a, b;
+    const QString idA = a.set(sampleYarn("Main yarn"));
+    const QString idB = b.set(sampleYarn("Sock"));
+    QVERIFY(a.save(main));
+    QVERIFY(QDir().mkpath(yarnBoxFolder(main)));
+    QVERIFY(b.save(yarnBoxPath(main, "Sock yarn")));
+    QVERIFY(YarnInventory().save(yarnBoxPath(main, "Attic")));
+    QCOMPARE(yarnBoxPaths(main), QStringList({main, yarnBoxPath(main, "Attic"), yarnBoxPath(main, "Sock yarn")}));
+    QVERIFY(boxes.changedOnDisk());                     // files appeared
+    QVERIFY(boxes.load());
+    QVERIFY(!boxes.changedOnDisk());
+    QCOMPARE(boxes.size(), 3);
+    QCOMPARE(boxes.name(2), QString("Sock yarn"));
+    QCOMPARE(boxes.combined().size(), 2);
+    QCOMPARE(boxes.boxOf(idB), 2);
+
+    // edits go back into the box of the yarn; a new yarn into the main box; a removed one leaves its box
+    YarnInventory edited = boxes.combined();
+    edited.find(idB)->skeinsInStock = 1;
+    const QString idNew = edited.set(sampleYarn("New"));
+    edited.remove(idA);
+    const QVector<int> changed = boxes.distribute(edited);
+    QCOMPARE(changed, QVector<int>({0, 2}));
+    QCOMPARE(boxes.boxOf(idNew), 0);
+    QCOMPARE(boxes.boxOf(idA), -1);
+    QCOMPARE(boxes.boxes().at(2).inventory.find(idB)->skeinsInStock, 1);
+    QVERIFY(boxes.boxes().at(2).modified && !boxes.boxes().at(1).modified);
+
+    // move, then save both
+    QVERIFY(boxes.move(idB, 1));
+    QVERIFY(!boxes.move(idB, 1));                       // already there
+    QVERIFY(!boxes.move("no such id", 0));
+    QCOMPARE(boxes.boxOf(idB), 1);
+    for (int i = 0; i < boxes.size(); ++i) QVERIFY(boxes.save(i));
+    YarnInventory attic;
+    QVERIFY(YarnInventory::load(yarnBoxPath(main, "Attic"), attic));
+    QVERIFY(attic.find(idB));
+    QVERIFY(!boxes.changedOnDisk());
+
+    // an interrupted move leaves the yarn in two boxes: it counts once
+    YarnInventory sock;
+    sock.set(*attic.find(idB));
+    QVERIFY(sock.save(yarnBoxPath(main, "Sock yarn")));
+    QVERIFY(boxes.load());
+    QCOMPARE(boxes.combined().size(), 2);
+    QCOMPARE(boxes.boxOf(idB), 1);
+
+    // new boxes: a taken or bad name is refused
+    QString error;
+    QCOMPARE(boxes.addBox("attic", &error), -1);
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(boxes.addBox("a/b", &error), -1);
+    const int box = boxes.addBox("Wool", &error);
+    QCOMPARE(box, 3);
+    QVERIFY(boxes.save(box));
+    QVERIFY(QFile::exists(yarnBoxPath(main, "Wool")));
+
+    // a box that cannot be read keeps the yarns it had and its error
+    QTest::qSleep(1100);
+    QFile bad(yarnBoxPath(main, "Attic"));
+    QVERIFY(bad.open(QIODevice::WriteOnly));
+    bad.write("{ broken");
+    bad.close();
+    QVERIFY(boxes.changedOnDisk());
+    QVERIFY(!boxes.load(&error));
+    QVERIFY(error.contains("Attic"));
+    QVERIFY(!boxes.boxes().at(1).loadError.isEmpty());
+    QVERIFY(boxes.boxes().at(1).inventory.find(idB));
 }
 
 void TstStitchCore::yarnConsume()

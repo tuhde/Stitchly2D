@@ -22,6 +22,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include "stitchtype.h"
 #include "yarn_picker.h"
 
 using namespace stitchcore;
@@ -39,6 +40,40 @@ QDoubleSpinBox *spin(const QString &objectName, qreal max, int decimals, const Q
     s->setDecimals(decimals);
     s->setSuffix(suffix);
     return s;
+}
+
+// Columns of the gauge table
+enum GaugeColumn { ColStitch, ColSwatch, ColStitches, ColRows, ColYarn, GaugeColumns };
+
+/** Unit, precision and range of the two swatch numbers for a swatch type. */
+void setSwatchUnits(QDoubleSpinBox *stitches, QDoubleSpinBox *rows, SwatchType type)
+{
+    const QSignalBlocker b1(stitches);
+    const QSignalBlocker b2(rows);
+    if (type == SwatchType::Internal)
+    {
+        stitches->setDecimals(1);
+        rows->setDecimals(1);
+        stitches->setRange(0.1, 100);
+        rows->setRange(0.1, 100);
+        stitches->setSuffix(YarnInventoryWidget::tr(" mm/stitch"));
+        rows->setSuffix(YarnInventoryWidget::tr(" mm/row"));
+        return;
+    }
+    stitches->setDecimals(1);
+    rows->setDecimals(1);
+    stitches->setRange(0.1, 400);
+    rows->setRange(0.1, 800);
+    const QString per = type == SwatchType::US ? YarnInventoryWidget::tr(" / 4 in") : YarnInventoryWidget::tr(" / 10 cm");
+    stitches->setSuffix(per);
+    rows->setSuffix(per);
+}
+
+/** The swatch numbers of a size, rounded as the spin boxes show them. */
+SwatchValues shownSwatch(const StitchSize &size, SwatchType type)
+{
+    const SwatchValues v = toSwatch(size, type);         // 0.1 mm, or 0.1 stitch or row
+    return SwatchValues{qRound(v.stitches * 10) / 10.0, qRound(v.rows * 10) / 10.0};
 }
 }
 
@@ -133,11 +168,11 @@ YarnInventoryWidget::YarnInventoryWidget(const YarnInventory &inventory, const Q
     form->addRow(tr("In stock"), m_stock);
     form->addRow(tr("Notes"), m_notes);
 
-    rightLayout->addWidget(new QLabel(tr("What this yarn knits to with a basic stitch (swatch, per 10 cm). "
+    rightLayout->addWidget(new QLabel(tr("What this yarn knits to with a basic stitch (swatch). "
                                          "Yarn per stitch is optional: measure it for a better estimate.")));
-    m_gauges = new QTableWidget(0, 4);
+    m_gauges = new QTableWidget(0, GaugeColumns);
     m_gauges->setObjectName(QStringLiteral("yarnGauges"));
-    m_gauges->setHorizontalHeaderLabels({tr("Stitch"), tr("Stitches"), tr("Rows"), tr("Yarn per stitch")});
+    m_gauges->setHorizontalHeaderLabels({tr("Stitch"), tr("Swatch"), tr("Stitches"), tr("Rows"), tr("Yarn per stitch")});
     m_gauges->horizontalHeader()->setStretchLastSection(true);
     m_gauges->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_gauges->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -257,23 +292,59 @@ void YarnInventoryWidget::showYarn(const Yarn *yarn)
 void YarnInventoryWidget::fillGaugeRow(int row, const YarnGauge &g)
 {
     auto *type = new QComboBox;
-    type->addItems(m_stitchTypes);
-    if (type->findText(g.stitchType) < 0) type->addItem(g.stitchType);
-    type->setCurrentText(g.stitchType);
-    auto *stitches = spin(QStringLiteral("gaugeStitches"), 200, 1);
-    stitches->setMinimum(0.1);
-    stitches->setValue(g.size.stitchesPer10cm());
-    auto *rows = spin(QStringLiteral("gaugeRows"), 400, 1);
-    rows->setMinimum(0.1);
-    rows->setValue(g.size.rowsPer10cm());
+    // The item data holds the name saved in the yarn file, the text its translation.
+    for (const QString &t : m_stitchTypes) type->addItem(stitchTypeDisplayName(t), t);
+    if (type->findData(g.stitchType) < 0) type->addItem(stitchTypeDisplayName(g.stitchType), g.stitchType);
+    type->setCurrentIndex(type->findData(g.stitchType));
+    auto *swatch = new QComboBox;
+    swatch->setObjectName(QStringLiteral("gaugeSwatch"));
+    for (SwatchType t : allSwatchTypes()) swatch->addItem(swatchTypeDisplayName(t), static_cast<int>(t));
+    swatch->setCurrentIndex(swatch->findData(static_cast<int>(g.swatch)));
+    swatch->setProperty("shownType", static_cast<int>(g.swatch));
+    auto *stitches = spin(QStringLiteral("gaugeStitches"), 400, 1);
+    auto *rows = spin(QStringLiteral("gaugeRows"), 800, 1);
+    setSwatchUnits(stitches, rows, g.swatch);
+    const SwatchValues shown = shownSwatch(g.size, g.swatch);
+    stitches->setValue(shown.stitches);
+    rows->setValue(shown.rows);
     auto *yarnPer = spin(QStringLiteral("gaugeYarn"), 500, 1, tr(" mm"));
     yarnPer->setSpecialValueText(tr("estimate"));
     yarnPer->setValue(g.yarnPerStitchMm);
-    m_gauges->setCellWidget(row, 0, type);
-    m_gauges->setCellWidget(row, 1, stitches);
-    m_gauges->setCellWidget(row, 2, rows);
-    m_gauges->setCellWidget(row, 3, yarnPer);
+    m_gauges->setCellWidget(row, ColStitch, type);
+    m_gauges->setCellWidget(row, ColSwatch, swatch);
+    m_gauges->setCellWidget(row, ColStitches, stitches);
+    m_gauges->setCellWidget(row, ColRows, rows);
+    m_gauges->setCellWidget(row, ColYarn, yarnPer);
     connect(type, &QComboBox::currentIndexChanged, this, &YarnInventoryWidget::commit);
+    connect(swatch, &QComboBox::currentIndexChanged, this, [this, swatch, stitches, rows]() {
+        // The same swatch in other units: convert the numbers, the stitch size stays.
+        const auto oldType = static_cast<SwatchType>(swatch->property("shownType").toInt());
+        const auto type = static_cast<SwatchType>(swatch->currentData().toInt());
+        swatch->setProperty("shownType", static_cast<int>(type));
+        const SwatchValues values{stitches->value(), rows->value()};
+        StitchSize size = fromSwatch(values, oldType);
+        // The stored size is exact, the numbers shown are rounded: use it while they still show it.
+        const Yarn *y = m_inventory.find(currentId());
+        int r = 0;
+        while (r < m_gauges->rowCount() && m_gauges->cellWidget(r, ColSwatch) != swatch) ++r;
+        if (y && y->gauges.size() == m_gauges->rowCount() && r < y->gauges.size())
+        {
+            const SwatchValues old = shownSwatch(y->gauges.at(r).size, oldType);
+            if (qFuzzyCompare(old.stitches, values.stitches) && qFuzzyCompare(old.rows, values.rows))
+            {
+                size = y->gauges.at(r).size;
+            }
+        }
+        setSwatchUnits(stitches, rows, type);
+        const SwatchValues shown = shownSwatch(size, type);
+        {
+            const QSignalBlocker b1(stitches);
+            const QSignalBlocker b2(rows);
+            stitches->setValue(shown.stitches);
+            rows->setValue(shown.rows);
+        }
+        commit();
+    });
     connect(stitches, &QDoubleSpinBox::valueChanged, this, &YarnInventoryWidget::commit);
     connect(rows, &QDoubleSpinBox::valueChanged, this, &YarnInventoryWidget::commit);
     connect(yarnPer, &QDoubleSpinBox::valueChanged, this, &YarnInventoryWidget::commit);
@@ -304,15 +375,28 @@ void YarnInventoryWidget::commit()
     y->gramsPerSkein = m_grams->value();
     y->skeinsInStock = m_skeins->value();
     y->partialMeters = m_partial->value();
+    const QVector<YarnGauge> before = y->gauges;
     y->gauges.clear();
     for (int r = 0; r < m_gauges->rowCount(); ++r)
     {
-        const auto *type = qobject_cast<QComboBox *>(m_gauges->cellWidget(r, 0));
-        const auto *st = qobject_cast<QDoubleSpinBox *>(m_gauges->cellWidget(r, 1));
-        const auto *ro = qobject_cast<QDoubleSpinBox *>(m_gauges->cellWidget(r, 2));
-        const auto *yp = qobject_cast<QDoubleSpinBox *>(m_gauges->cellWidget(r, 3));
-        if (!type || !st || !ro || !yp || y->gaugeFor(type->currentText())) continue;   // one gauge per stitch
-        y->gauges.append(YarnGauge{type->currentText(), StitchSize::fromPer10cm(st->value(), ro->value()), yp->value()});
+        const auto *type = qobject_cast<QComboBox *>(m_gauges->cellWidget(r, ColStitch));
+        const auto *sw = qobject_cast<QComboBox *>(m_gauges->cellWidget(r, ColSwatch));
+        const auto *st = qobject_cast<QDoubleSpinBox *>(m_gauges->cellWidget(r, ColStitches));
+        const auto *ro = qobject_cast<QDoubleSpinBox *>(m_gauges->cellWidget(r, ColRows));
+        const auto *yp = qobject_cast<QDoubleSpinBox *>(m_gauges->cellWidget(r, ColYarn));
+        const QString stitchType = type ? type->currentData().toString() : QString();
+        if (!type || !sw || !st || !ro || !yp || y->gaugeFor(stitchType)) continue;   // one gauge per stitch
+        YarnGauge g;
+        g.stitchType = stitchType;
+        g.swatch = static_cast<SwatchType>(sw->currentData().toInt());
+        g.yarnPerStitchMm = yp->value();
+        // Keep the exact stored size while the numbers shown for it are unchanged (no rounding on every edit).
+        const SwatchValues values{st->value(), ro->value()};
+        const SwatchValues old = r < before.size() ? shownSwatch(before.at(r).size, g.swatch) : SwatchValues{-1, -1};
+        const bool unchanged = before.size() == m_gauges->rowCount() && qFuzzyCompare(old.stitches, values.stitches)
+                               && qFuzzyCompare(old.rows, values.rows);
+        g.size = unchanged ? before.at(r).size : fromSwatch(values, g.swatch);
+        y->gauges.append(g);
     }
     m_stock->setText(tr("%1 m").arg(y->stockMeters(), 0, 'f', 0));
     const QPixmap pix(y->imagePath);
@@ -407,9 +491,16 @@ void YarnInventoryWidget::addGauge()
     {
         return;                         // every stitch has its gauge
     }
-    StitchSize size = StitchSize::fromPer10cm(22, 30);
-    if (!y->gauges.isEmpty()) size = y->gauges.last().size;
-    y->gauges.append(YarnGauge{type, size, 0});
+    YarnGauge g;
+    g.stitchType = type;
+    g.size = StitchSize{4.5, 3.3};               // about 22 stitches and 30 rows on 10 cm
+    g.swatch = SwatchType::Internal;
+    if (!y->gauges.isEmpty())
+    {
+        g.size = y->gauges.last().size;       // the next stitch in the same units as the last one
+        g.swatch = y->gauges.last().swatch;
+    }
+    y->gauges.append(g);
     showYarn(y);
     emit changed();
 }
