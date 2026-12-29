@@ -24,12 +24,14 @@ modules:
       - -DCMAKE_BUILD_TYPE=Release
       - -DCMAKE_INSTALL_LIBDIR=lib
       - -Dnetwork=OFF
-      # the runtime's ICU headers need C++17
-      - -DCMAKE_CXX_STANDARD=17
     sources:
       - type: archive
         url: https://archive.apache.org/dist/xerces/c/3/sources/xerces-c-3.3.0.tar.gz
         sha256: 9555f1d06f82987fbb4658862705515740414fd34b4db6ad2ed76a2dc08d3bde
+      # Xerces insists on C++14, but the runtime's ICU headers need C++17
+      - type: shell
+        commands:
+          - sed -i 's/set(CMAKE_CXX_STANDARD 14)/set(CMAKE_CXX_STANDARD 17)/' CMakeLists.txt
 
   - name: stitchly2d
     buildsystem: simple
