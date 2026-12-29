@@ -36,7 +36,8 @@ modules:
   - name: stitchly2d
     buildsystem: simple
     build-commands:
-      - qmake6 Stitchly2D.pro PREFIX=/app CONFIG+=release CONFIG+=noTests
+      # qmake ignores LDFLAGS, so name the directory of our Xerces-C
+      - qmake6 Stitchly2D.pro PREFIX=/app CONFIG+=release CONFIG+=noTests QMAKE_LIBDIR+=/app/lib
       - make -j$FLATPAK_BUILDER_N_JOBS
       - make install
       # Flatpak only exports desktop files and icons that start with the application id
